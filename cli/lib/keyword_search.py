@@ -41,7 +41,7 @@ class InvertedIndex:
         self.term_frequency = {}
         self.doclengths = {}
 
-    def __add_document(self, doc_id, text):
+    def __add_document(self, doc_id: str, text: str):
         tokens = tokenize(text)
         for token in tokens:
             if token not in self.index:
@@ -56,16 +56,16 @@ class InvertedIndex:
         total_length = sum(self.doclengths.values())
         return total_length / len(self.doclengths) if self.doclengths else 0
 
-    def get_documents(self, term):
+    def get_documents(self, term: str):
         return sorted(self.index.get(term.lower(), []))
     
-    def get_tf(self, doc_id, term):
+    def get_tf(self, doc_id: str, term: str):
         tokenized_term = tokenize(term)
         if not tokenized_term or len(tokenized_term) > 1:
             raise Exception("Error: Term must be a single token after tokenization.")
         return self.term_frequency.get(tokenized_term[0], {}).get(doc_id, 0)
     
-    def get_idf(self, term):
+    def get_idf(self, term: str):
         tokenized_term = tokenize(term)
         if not tokenized_term or len(tokenized_term) > 1:
             raise Exception("Error: Term must be a single token after tokenization.")
@@ -75,7 +75,7 @@ class InvertedIndex:
         idf = math.log((total_doc_count + 1) / (term_match_doc_count + 1))
         return idf
     
-    def get_bm25_idf(self, term):
+    def get_bm25_idf(self, term: str):
         tokenized_term = tokenize(term)
         if not tokenized_term or len(tokenized_term) > 1:
             raise Exception("Error: Term must be a single token after tokenization.")
@@ -85,7 +85,7 @@ class InvertedIndex:
         idf = math.log((total_doc_count - term_match_doc_count + 0.5) / (term_match_doc_count + 0.5) + 1)
         return idf
     
-    def get_bm25_tf(self, doc_id, term, k1=BM25_K1, b=BM25_B):
+    def get_bm25_tf(self, doc_id: str, term: str, k1: int = BM25_K1, b: float = BM25_B):
         tf = self.get_tf(doc_id, term)
         doc_length = self.doclengths.get(doc_id, 0)
         avg_doc_length = self.__get_avg_doc_length()
@@ -93,12 +93,12 @@ class InvertedIndex:
         bm25_tf = (tf * (k1 + 1)) / (tf + k1 * norm_doc_length) if tf > 0 else 0
         return bm25_tf
     
-    def bm25(self, doc_id, term):
+    def bm25(self, doc_id: str, term: str):
         bm25_idf = self.get_bm25_idf(term)
         bm25_tf = self.get_bm25_tf(doc_id, term)
         return bm25_idf * bm25_tf
 
-    def bm25_search(self, query, limit):
+    def bm25_search(self, query: str, limit: int):
         query_tokens = tokenize(query)
         scores = {}
         for query_token in query_tokens:
@@ -143,7 +143,7 @@ class InvertedIndex:
             self.doclengths = pickle.load(f)
 
 
-def search_movies(query):
+def search_movies(query: str):
     index = InvertedIndex()
     if not (os.path.exists("cache/index.pkl") and os.path.exists("cache/docmap.pkl")):
         raise Exception("Error: Inverted index not found. Please build the index first using the 'build' command.")

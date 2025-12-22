@@ -8,6 +8,8 @@ STOPWORD_PATH = os.path.join(PROJECT_ROOT, "data", "stopwords.txt")
 BM25_K1 = 1.5
 BM25_B = 0.75
 
+embedding_model_name = "all-MiniLM-L6-v2"
+
 def load_movies():
     with open(DATA_PATH, "r") as f:
         movies_json = json.load(f)
