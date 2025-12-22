@@ -1,6 +1,6 @@
 import os
 import re
-from .search_utils import embedding_model_name, load_movies
+from .search_utils import MOVIE_EMBEDDINGS_PATH, embedding_model_name, load_movies
 from sentence_transformers import SentenceTransformer
 import numpy as np
 
@@ -34,12 +34,12 @@ class SemanticSearch:
             self.document_map[document["id"]] = document
             content_list.append(f"{document['title']}: {document['description']}")
         self.embeddings = self.model.encode(content_list, show_progress_bar=True)
-        np.save("cache/movie_embeddings.npy", self.embeddings)
+        np.save(MOVIE_EMBEDDINGS_PATH, self.embeddings)
         return self.embeddings
     
     def load_or_create_embeddings(self, documents):
-        if os.path.exists("cache/movie_embeddings.npy"):
-            self.embeddings = np.load("cache/movie_embeddings.npy")
+        if os.path.exists(MOVIE_EMBEDDINGS_PATH):
+            self.embeddings = np.load(MOVIE_EMBEDDINGS_PATH)
             self.documents = documents
             if len(self.embeddings) != len(documents):
                 print("Warning: Mismatch in number of embeddings and documents. Rebuilding embeddings.")

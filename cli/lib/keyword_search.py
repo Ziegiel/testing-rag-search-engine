@@ -7,8 +7,16 @@ import re
 import pickle
 import string
 from collections import Counter
-from .search_utils import load_movies, load_stopwords, BM25_K1, BM25_B
 from nltk.stem import PorterStemmer
+from .search_utils import (
+    DOCMAP_PATH,
+    INDEX_PATH,
+    BM25_K1, 
+    BM25_B,
+    CACHE_DIR,
+    load_movies, 
+    load_stopwords, 
+    )
 
 def tokenize(text):
     pattern = r"[{}]+".format(re.escape(string.punctuation))
@@ -40,6 +48,10 @@ class InvertedIndex:
         self.docmap = {}
         self.term_frequency = {}
         self.doclengths = {}
+        self.index_path = os.path.join(CACHE_DIR, "index.pkl")
+        self.docmap_path = os.path.join(CACHE_DIR, "docmap.pkl")
+        self.tf_path = os.path.join(CACHE_DIR, "term_frequencies.pkl")
+        self.doc_lengths_path = os.path.join(CACHE_DIR, "doc_lengths.pkl")
 
     def __add_document(self, doc_id: str, text: str):
         tokens = tokenize(text)
@@ -145,7 +157,7 @@ class InvertedIndex:
 
 def search_movies(query: str):
     index = InvertedIndex()
-    if not (os.path.exists("cache/index.pkl") and os.path.exists("cache/docmap.pkl")):
+    if not (os.path.exists(INDEX_PATH) and os.path.exists(DOCMAP_PATH)):
         raise Exception("Error: Inverted index not found. Please build the index first using the 'build' command.")
     index.load()
 
