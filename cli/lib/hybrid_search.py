@@ -1,9 +1,13 @@
 import os
+import time
+import json
 
-from lib.search_utils import load_movies
+from .test_gemini import rank_documents_individually, rank_documents_batch
+from .search_utils import load_movies
 
 from .keyword_search import InvertedIndex
 from .chunked_semantic_search import ChunkedSemanticSearch
+from sentence_transformers import CrossEncoder
 
 
 class HybridSearch:
@@ -95,6 +99,8 @@ class HybridSearch:
                 "semantic_rank": rank_sem,
                 "title": title,
                 "description": description[:100] + "...",
+                "document": description,
+                "id": doc_id
                 })
             
         final_scores.sort(key=lambda x: x["rrf_score"], reverse=True)
@@ -120,12 +126,68 @@ def hybrid_search(query: str, alpha: float = 0.5, limit: int = 5):
               f"\nBM25 Score: {result['BM25_score']:.4f}, Semantic Score: {result['semantic_score']:.4f})",
               f"\nDescription: {result['description']}\n")
 
-def rrf_hybrid_search(query: str, k: int = 60, limit: int = 5):
+def rrf_hybrid_search(query: str, k: int = 60, limit: int = 5, supress_output: bool = False):
     movies = load_movies()
     hybrid_search_instance = HybridSearch(movies)
     results = hybrid_search_instance.rrf_search(query, k, limit)
-    for idx, result in enumerate(results, start=1):
-        print(f"{idx}. {result['title']}\n(RRF Score: {result['rrf_score']:.4f},",
-              f"\nBM25 Rank: {result['BM25_rank']}, Semantic Rank: {result['semantic_rank']})",
-              f"\nDescription: {result['description']}\n")
+    if not supress_output:
+        for idx, result in enumerate(results, start=1):
+            print(f"{idx}. {result['title']}\n(RRF Score: {result['rrf_score']:.4f},",
+                f"\nBM25 Rank: {result['BM25_rank']}, Semantic Rank: {result['semantic_rank']})",
+                f"\nDescription: {result['description']}\n")
+    return results
 
+def rerank_results(results, query: str, method: str, limit: int = 5):
+    if method == "individual":
+        # sleep flag to avoid rate limits
+        rate_limit = 75
+        counter = 0
+        for result in results:
+            score = rank_documents_individually(result, query)
+            result['rerank_score'] = score
+            counter += 1
+            if counter % 5 == 0:
+                time.sleep(rate_limit)
+            time.sleep(3)  # brief pause between requests
+        results.sort(key=lambda x: x['rerank_score'], reverse=True)
+        for idx, result in enumerate(results[:limit], start=1):
+            print(f"{idx}. {result['title']}\n(Rerank Score: {result.get('rerank_score', 'N/A')})",
+                f"\nDescription: {result['description']}\n")
+        return results
+    
+    if method == "batch":
+        movies_list_str = ""
+        for result in results:
+            movies_list_str += f"{result.get('id', '')}: {result.get('title', '')} - {result.get('document', '')}\n"
+        ranked_ids_json = rank_documents_batch(movies_list_str, query)
+        ranked_ids = json.loads(ranked_ids_json)
+        sorted_results = sorted(results, key=lambda x: ranked_ids.index(x.get('id')) if x.get('id') in ranked_ids else float('inf'))
+ 
+        for idx, result in enumerate(sorted_results[:limit], start=1):
+            print(f"{idx}. {result['title']}\n(RRF Score: {result['rrf_score']:.4f},",
+                f"\nBM25 Rank: {result['BM25_rank']}, Semantic Rank: {result['semantic_rank']})",
+                f"\nDescription: {result['description']}\n")
+        return sorted_results
+    
+    if method == "cross-encoder":
+        pairs_list = []
+        for result in results:
+            pairs_list.append([query, f"{result.get('title', '')} - {result.get('document', '')}"])
+        
+        print(f"Reranking top {limit} results using Cross-Encoder method:\n")
+        cross_encoder = CrossEncoder('cross-encoder/ms-marco-TinyBERT-L2-v2')
+        scores = cross_encoder.predict(pairs_list)
+
+        sorted_results = sorted(zip(results, scores), key=lambda x: x[1], reverse=True)
+
+        for idx, (result, score) in enumerate(sorted_results[:limit], start=1):
+            print(f"{idx}. {result['title']}\nCross-Encoder Score: {score:.4f} \nRRF Score: {result['rrf_score']:.4f}",
+                f"\nBM25 Rank: {result['BM25_rank']}, Semantic Rank: {result['semantic_rank']}",
+                f"\nDescription: {result['description']}\n")
+        return [res for res, score in sorted_results]
+    
+        
+
+
+
+    

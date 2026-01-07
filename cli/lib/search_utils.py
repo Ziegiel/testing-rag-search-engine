@@ -28,6 +28,9 @@ DOC_LENGTHS_PATH = os.path.join(CACHE_DIR, "doc_lengths.pkl")
 
 
 embedding_model_name = "all-MiniLM-L6-v2"
+AI_MODEL_NAME_OLD = "gemini-2.0-flash-001"
+AI_MODEL_NAME = "gemini-2.5-flash"
+GEMMA_MODEL_NAME = "gemma-3-27b"
 
 def load_movies():
     with open(DATA_PATH, "r") as f:
