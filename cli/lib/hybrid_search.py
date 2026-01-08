@@ -2,7 +2,7 @@ import os
 import time
 import json
 
-from .test_gemini import rank_documents_individually, rank_documents_batch
+from .test_gemini import rank_documents_individually, rank_documents_batch, evaluate_search_performance
 from .search_utils import load_movies
 
 from .keyword_search import InvertedIndex
@@ -187,7 +187,16 @@ def rerank_results(results, query: str, method: str, limit: int = 5):
         return [res for res, score in sorted_results]
     
         
+def evaluate(query: str, results):
+    formatted_results = ""
+    for result in results:
+        formatted_results += f"{result['title']} - {result['document']}\n"
+    evaluation_json = evaluate_search_performance(query, formatted_results)
+    evaluation = json.loads(evaluation_json)
 
-
-
+    for idx, item in enumerate(zip(evaluation, results), start=1):
+        score, result = item
+        print(f"{idx}. {result['title']}: {score}/3")
     
+    return zip(evaluation, results)
+
