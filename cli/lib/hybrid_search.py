@@ -137,7 +137,7 @@ def rrf_hybrid_search(query: str, k: int = 60, limit: int = 5, supress_output: b
                 f"\nDescription: {result['description']}\n")
     return results
 
-def rerank_results(results, query: str, method: str, limit: int = 5):
+def rerank_results(results, query: str, method: str, limit: int = 5, supress_output: bool = False):
     if method == "individual":
         # sleep flag to avoid rate limits
         rate_limit = 75
@@ -150,9 +150,11 @@ def rerank_results(results, query: str, method: str, limit: int = 5):
                 time.sleep(rate_limit)
             time.sleep(3)  # brief pause between requests
         results.sort(key=lambda x: x['rerank_score'], reverse=True)
-        for idx, result in enumerate(results[:limit], start=1):
-            print(f"{idx}. {result['title']}\n(Rerank Score: {result.get('rerank_score', 'N/A')})",
-                f"\nDescription: {result['description']}\n")
+
+        if not supress_output:
+            for idx, result in enumerate(results[:limit], start=1):
+                print(f"{idx}. {result['title']}\n(Rerank Score: {result.get('rerank_score', 'N/A')})",
+                    f"\nDescription: {result['description']}\n")
         return results
     
     if method == "batch":
@@ -163,28 +165,30 @@ def rerank_results(results, query: str, method: str, limit: int = 5):
         ranked_ids = json.loads(ranked_ids_json)
         sorted_results = sorted(results, key=lambda x: ranked_ids.index(x.get('id')) if x.get('id') in ranked_ids else float('inf'))
  
-        for idx, result in enumerate(sorted_results[:limit], start=1):
-            print(f"{idx}. {result['title']}\n(RRF Score: {result['rrf_score']:.4f},",
-                f"\nBM25 Rank: {result['BM25_rank']}, Semantic Rank: {result['semantic_rank']})",
-                f"\nDescription: {result['description']}\n")
+        if not supress_output:
+            for idx, result in enumerate(sorted_results[:limit], start=1):
+                print(f"{idx}. {result['title']}\n(RRF Score: {result['rrf_score']:.4f},",
+                    f"\nBM25 Rank: {result['BM25_rank']}, Semantic Rank: {result['semantic_rank']})",
+                    f"\nDescription: {result['description']}\n")
         return sorted_results
     
     if method == "cross-encoder":
         pairs_list = []
         for result in results:
             pairs_list.append([query, f"{result.get('title', '')} - {result.get('document', '')}"])
-        
-        print(f"Reranking top {limit} results using Cross-Encoder method:\n")
+        if not supress_output:
+            print(f"Reranking top {limit} results using Cross-Encoder method:\n")
         cross_encoder = CrossEncoder('cross-encoder/ms-marco-TinyBERT-L2-v2')
         scores = cross_encoder.predict(pairs_list)
 
         sorted_results = sorted(zip(results, scores), key=lambda x: x[1], reverse=True)
 
-        for idx, (result, score) in enumerate(sorted_results[:limit], start=1):
-            print(f"{idx}. {result['title']}\nCross-Encoder Score: {score:.4f} \nRRF Score: {result['rrf_score']:.4f}",
-                f"\nBM25 Rank: {result['BM25_rank']}, Semantic Rank: {result['semantic_rank']}",
-                f"\nDescription: {result['description']}\n")
-        return [res for res, score in sorted_results]
+        if not supress_output:
+            for idx, (result, score) in enumerate(sorted_results[:limit], start=1):
+                print(f"{idx}. {result['title']}\nCross-Encoder Score: {score:.4f} \nRRF Score: {result['rrf_score']:.4f}",
+                    f"\nBM25 Rank: {result['BM25_rank']}, Semantic Rank: {result['semantic_rank']}",
+                    f"\nDescription: {result['description']}\n")
+        return [res for res, score in sorted_results[:limit]]
     
         
 def evaluate(query: str, results):
